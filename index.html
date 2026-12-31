@@ -196,8 +196,9 @@ function step(w){if(w.over)return;w.n++;w.t=w.n*DT;w.R=w.t<8?100:Math.max(10,100
   else if(k==="brace"){if(!b.winded)drag=K.braceDrag;look=K.braceTurn;gain=-K.braceCost}
   else{look=1.6;gain=K.restGain;drag=5}
   if(b.off>0){drag=1.8;b.off-=DT}
-  turn(b,v.ux,v.uy,look);
-  const slow=b.winded?K.windedSlow:1;return{ax:ax*b.a*slow,ay:ay*b.a*slow,drag,gain}});
+  const slow=b.winded?K.windedSlow:1;return{ax:ax*b.a*slow,ay:ay*b.a*slow,drag,gain,look}});
+ /* turn only once both forces are known, so that neither side sees the other first */
+ vs.forEach((v,i)=>turn(v.me,v.ux,v.uy,F[i].look));
  w.b.forEach((b,i)=>{const f=F[i];b.vx=(b.vx+f.ax*DT)/(1+f.drag*DT);b.vy=(b.vy+f.ay*DT)/(1+f.drag*DT);b.x+=b.vx*DT;b.y+=b.vy*DT;
   b.breath=Math.max(0,Math.min(100,b.breath+f.gain*DT));if(b.breath<=0)b.winded=true;if(b.breath>30)b.winded=false;
   if(b.winded&&b.act.k==="charge")b.until=0;
