@@ -302,7 +302,7 @@ function finish(){match.done=true;const [a,b]=match.s,f=foes[sel],win=a>b,tie=a=
  else if(win)t="It did not lose a single round.";
  if(win){beaten.add(f.text);store.set("beaten",[...beaten].join("|"));drawFoes()}
  $("rText").textContent=t;$("foeText").hidden=true;$("foeText").textContent=f.text;
- $("rSee").hidden=!!f.challenge&&!win;$("rNext").hidden=!win||sel===foes.length-1;$("rHint").hidden=win||!!f.challenge;$("rHint").textContent="Give me a hint";hint=null;$("result").hidden=false;match=null}
+ $("rSee").hidden=!!f.challenge&&!win;$("rNext").hidden=!win||sel===foes.length-1;$("rAgain").textContent="Rematch";$("rHint").hidden=win||!!f.challenge;$("rHint").textContent="Give me a hint";hint=null;$("result").hidden=false;match=null}
 $("fight").onclick=startMatch;$("rAgain").onclick=startMatch;
 $("rNext").onclick=()=>{sel++;drawFoes();idle()};
 $("rHint").onclick=()=>{const t=$("rText");
@@ -387,9 +387,11 @@ const dec=s=>new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(atob(s
 $("share").onclick=async()=>{if(!check())return;const url=location.href.split("#")[0]+"#d="+enc(code.value.trim()),l=$("link");l.value=url;l.hidden=false;
  try{if(navigator.share&&matchMedia("(pointer:coarse)").matches)await navigator.share({title:"Petit Sumo",text:`${mine.name} challenges you!`,url});else{await navigator.clipboard.writeText(url);say(`Link copied. ${mine.name} is waiting for a challenger.`)}}
  catch(e){if(e.name!=="AbortError"){say("Copy the link below to send it.");l.focus();l.select()}}};
+function greet(name){$("rTitle").textContent=`${name} challenges you!`;$("rText").textContent="Write your own sumo in the text box, then fight. Its rules stay hidden until you win.";
+ for(const b of ["rHint","rSee","rNext","foeText"])$(b).hidden=true;$("rAgain").textContent="Fight";$("result").hidden=false}
 function load(){foes=FOES.map(t=>({text:t,p:compile(t)}));sel=0;let hello="";const m=/^#d=([\w-]{1,9000})$/.exec(location.hash);
- if(m)try{const t=dec(m[1]).slice(0,1500),p=compile(t);if(!p.errors.length){foes.push({text:t,p,challenge:true});sel=foes.length-1;hello=`${p.name} challenges you! Write your sumo, then fight.`}}catch{}
- code.value=store.get("text")||STARTER;drawFoes();idle();if(hello&&!mine.errors.length)say(hello)}
+ if(m)try{const t=dec(m[1]).slice(0,1500),p=compile(t);if(!p.errors.length){foes.push({text:t,p,challenge:true});sel=foes.length-1;hello=p.name}}catch{}
+ code.value=store.get("text")||STARTER;drawFoes();idle();if(hello)greet(hello)}
 addEventListener("hashchange",load);resize();load();requestAnimationFrame(frame);
 </script>
 </body>
