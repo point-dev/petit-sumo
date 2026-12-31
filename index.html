@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Petit Sumo</title>
+<meta name="description" content="Write a sumo in eight rules. Beat mine.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Petit Sumo">
+<meta property="og:description" content="Write a sumo in eight rules. Beat mine.">
+<meta property="og:url" content="https://point-dev.github.io/petit-sumo/">
+<meta property="og:image" content="https://point-dev.github.io/petit-sumo/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+:root{--wall:#17505a;--wall2:#103d46;--panel:#f3f6ef;--ink:#14282b;--soft:#dfe7dc;--red:#c9371f;--blue:#2a5bbf;--mark:#ffe08a;
+ --font:ui-rounded,"SF Pro Rounded",Nunito,"Trebuchet MS",sans-serif;--mono:ui-monospace,"Cascadia Code",Consolas,Menlo,monospace}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--wall);color:var(--ink);font:16px/1.4 var(--font)}
+#panel{position:fixed;inset:0 auto 0 0;width:450px;background:var(--panel);padding:18px 20px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+h1{margin:0;font-size:30px;line-height:1;font-weight:800}
+p{margin:0}
+#stage{position:fixed;inset:0 0 0 450px;display:flex;flex-direction:column}
+#foes{position:relative;scrollbar-width:none;display:flex;flex-wrap:wrap;gap:8px;padding:14px 16px 0;justify-content:center}
+#ringbox{flex:1;min-height:0;position:relative}
+#ring{position:absolute;inset:0;width:100%;height:100%}
+#result{position:absolute;left:16px;right:16px;bottom:16px;margin:auto;max-width:520px;background:var(--panel);border-radius:14px;padding:14px 18px}
+#result strong{display:block;font-size:21px}
+#result .row{margin-top:10px}
+button{font:700 15px var(--font);border:0;border-radius:10px;padding:10px 15px;background:var(--soft);color:var(--ink);cursor:pointer}
+button:hover{background:#cddaca}
+button.main{background:var(--red);color:#fff}button.main:hover{background:#a82a15}
+#foes button{background:var(--wall2);color:#e8f2ea}
+#foes button:hover{background:#0b2f36}
+#foes button[aria-pressed=true]{background:var(--blue);color:#fff}
+:focus-visible{outline:3px solid #f0b429;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#edit{position:relative;flex:0 0 auto;height:290px;border:2px solid var(--ink);border-radius:10px;overflow:hidden;background:#fff}
+#edit.short{height:230px}
+#bar{position:absolute;left:0;right:0;height:24px;background:var(--mark);display:none}
+#bar.bad{background:#f7c0b5}
+#code{position:absolute;inset:0;width:100%;height:100%;border:0;outline-offset:-3px;resize:none;background:transparent;color:var(--ink);font:14px/24px var(--mono);padding:10px 12px;white-space:pre;overflow:auto}
+#msg{min-height:2.8em}#msg.bad{color:#a82a15;font-weight:700}
+h2{font-size:15px;margin:4px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{font:13px var(--mono);padding:6px 9px;border-radius:7px}
+#link{width:100%;font:13px var(--mono);padding:8px;border:2px solid var(--ink);border-radius:8px}
+#foeText{white-space:pre-wrap;font:13px/1.6 var(--mono);background:var(--soft);border-radius:10px;padding:10px 12px;margin:0}
+@media(max-width:860px){
+ #stage{inset:0 0 52% 0}#panel{inset:48% 0 0 0;width:auto;padding:12px;gap:10px}
+ h1,#intro{display:none}#code{font-size:16px}#edit{height:222px}
+ #foes{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;padding:8px 10px 0}#foes button{flex:none;padding:7px 11px;font-size:14px}
+ #result{left:8px;right:8px;bottom:8px;padding:10px 12px}#result strong{font-size:17px}#result p{font-size:14px}#result button{padding:8px 11px}
+}
+</style>
+</head>
+<body>
+<section id="panel">
+ <h1>Petit Sumo</h1>
+ <p id="intro">Write your sumo’s character in eight rules at most. The first rule that applies decides, so put the important ones on top.</p>
+ <div id="edit"><div id="bar"></div><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="1500" aria-label="Your sumo’s rules"></textarea></div>
+ <p id="msg" role="status"></p>
+ <div class="row"><button class="main" id="fight">Fight</button><button id="share">Challenge a friend</button><button id="reset">Start over</button></div>
+ <input id="link" readonly hidden aria-label="Challenge link">
+ <div><h2>If…</h2><div class="chips" id="conds"></div></div>
+ <div><h2>…then</h2><div class="chips" id="acts"></div></div>
+ <div><h2>Body</h2><div class="chips" id="bodies"></div></div>
+ <p>Join two conditions with “and”, or use “not” for the opposite. Charging and dodging cost breath. A charge stuns a sumo that is not holding firm. Hit from behind, it can barely resist. The ring shrinks after 8 seconds.</p>
+</section>
+<main id="stage">
+ <div id="foes" role="group" aria-label="Opponents"></div>
+ <div id="ringbox"><canvas id="ring" role="img" aria-label="The sumo ring"></canvas>
+  <div id="result" hidden role="status"><strong id="rTitle"></strong><p id="rText"></p><pre id="foeText" hidden></pre>
+   <div class="row"><button class="main" id="rAgain">Rematch</button><button id="rNext">Next opponent</button><button id="rHint">Give me a hint</button><button id="rSee">Read their rules</button></div></div>
+ </div>
+</main>
+
+<script id="engine">
+"use strict";
+/* ---------- Language ---------- */
+const WORDS={};
+for(const [k,v] of Object.entries({
+ IF:"si s if",ELSE:"sinon else otherwise",NOT:"pas not jamais isn aren don doesn never",AND:"et and",THEN:"alors",
+ NAME:"nom name",BODY:"corps body",
+ light:"lighter leger legere light",mid:"moyen moyenne normal",heavy:"heavier lourd lourde heavy",
+ OTHER:"autre adversaire il lui opponent he she they them their him her foe rival enemy it",SELF:"je j moi me m suis mon i am my we",
+ EDGE:"bord edge",CENTER:"centre middle center milieu",CLOSE:"proche pres close near",FAR:"loin far",
+ BACK:"dos back",BEHIND:"derriere behind",TIRED:"exhausted winded fatigue fatiguee essouffle tired",FRESH:"rested forme repose fresh",
+ AWAY:"away off",TOUCH:"touche touchent contact touch",START:"debut start",END:"fin end retrecit",
+ charge:"rush fonce foncer charges",push:"advance forward walk approach pousse avance pousser avancer pushes",retreat:"recule reculer retreats",dodge:"sidestep esquive esquiver dodges",
+ circle:"circling around tourne contourne tourner circles",brace:"hold holds stand stands firm resist block bracing tiens tient resiste bloque braces",rest:"breathe breathes wait resting souffle respire attends attend rests",go:"move run get va passe reviens",
+ left:"gauche",right:"droite",
+ _:"le la les l un une est a au aux en de du d des que qu n ne bon vers autour sa son ses plus tres trop se on the to is of ta c ce t y are re ve ll in at has have by too very turned turn turns more than when its his our"
+})){if(k!=="_"){if(!Object.hasOwn(WORDS,k.toLowerCase()))WORDS[k.toLowerCase()]=k}for(const w of v.split(" "))WORDS[w]=k}
+const norm=w=>w.toLowerCase().replace(/œ/g,"oe").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+const SUGGEST="if not and else name body light medium heavy they edge center close far back behind tired fresh touch start end charge push retreat dodge circle hold rest advance left right".split(" ");
+WORDS.medium="mid";WORDS.then="THEN";
+class Oops extends Error{}
+function distance(a,b){let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));p=c}return p[b.length]}
+function words(s){return [...s.matchAll(/[\p{L}]+/gu)].map(m=>{const n=norm(m[0]);
+ if(Object.hasOwn(WORDS,n))return WORDS[n];
+ let best=null,bd=3;for(const w of SUGGEST){const d=distance(n,w);if(d<bd&&d<n.length/2){bd=d;best=w}}
+ throw new Oops(`I don’t know “${m[0]}”.`+(best?` Did you mean “${best}”?`:""))}).filter(k=>k!=="_")}
+const ACTS=["charge","push","retreat","dodge","circle","brace","rest"];
+function condition(ks){
+ const has=k=>ks.includes(k),not=has("NOT"),first=ks.find(k=>k==="OTHER"||k==="SELF"),c=(k,who)=>({k,who,not});
+ const oth=first==="OTHER"?"other":"self";
+ if(has("EDGE")){const r=c("edge",has("OTHER")?"other":"self");if(has("FAR"))r.not=!r.not;return r}
+ if(has("CENTER"))return c("center",oth);
+ if(has("BACK")||has("AWAY"))return c("back",first==="SELF"?"self":"other");
+ if(has("BEHIND"))return c("back",first==="OTHER"?"self":"other");
+ if(has("TIRED"))return c("tired",oth);
+ if(has("FRESH"))return c("fresh",oth);
+ if(has("TOUCH"))return c("touch");
+ if(has("START"))return c("start");
+ if(has("END"))return c("end");
+ if(has("heavy"))return c("heavier",first==="SELF"?"self":"other");
+ if(has("light"))return c("lighter",first==="SELF"?"self":"other");
+ const a=ACTS.find(has);if(a)return{k:"act",act:a,who:first==="SELF"?"self":"other",not};
+ if(has("CLOSE"))return c("close");if(has("FAR"))return c("far");
+ throw new Oops("I can’t tell what to look at. Try for example: if they charge: dodge")}
+function actionOf(ks){
+ const has=k=>ks.includes(k),side=has("left")?-1:has("right")?1:0;
+ if(has("CENTER")&&!has("charge"))return{k:"center",side:0};
+ if(has("AWAY"))return{k:"retreat",side:0};
+ if(has("BEHIND")||has("BACK"))return{k:"flank",side:0};
+ const a=ACTS.find(has);if(a)return{k:a,side};
+ throw new Oops("say what to do: charge, advance, retreat, dodge, circle, hold firm, rest, go to center or go behind.")}
+function compile(src){
+ const p={name:"No name",weight:"mid",rules:[],errors:[]};
+ src.split(/\r?\n/).forEach((raw,line)=>{const s=raw.replace(/#.*/,"").trim();if(!s)return;
+  try{
+   if(/^(nom|name)\b/i.test(s)){const n=s.replace(/^\S+\s*:?/,"").replace(/["“”«»]/g,"").trim().slice(0,22);if(!n)throw new Oops("give it a name, for example: name \"Big Uncle\"");p.name=n;return}
+   if(/^(corps|body)\b/i.test(s)){const w=words(s).find(k=>["light","mid","heavy"].includes(k));if(!w)throw new Oops("pick a body: light, medium or heavy.");p.weight=w;return}
+   let conds=[],rest=s;const head=words(s.split(/[\s:,']/)[0]||"")[0];
+   if(head==="IF"){const m=/^(.*?)(?::|\balors\b|\bthen\b|,)(.*)$/i.exec(s);if(!m)throw new Oops("put “:” between the condition and what to do.");
+    const ks=words(m[1]).slice(1);let cur=[];const parts=[cur];for(const k of ks)if(k==="AND"){cur=[];parts.push(cur)}else cur.push(k);
+    conds=parts.map(condition);rest=m[2]}
+   const act=actionOf(words(rest).filter(k=>k!=="ELSE"));
+   if(p.rules.length>=8)throw new Oops("eight rules at most. Remove one.");
+   p.rules.push({conds,act,line})
+  }catch(e){if(!(e instanceof Oops))throw e;p.errors.push({line,text:e.message})}});
+ if(!p.rules.length&&!p.errors.length)p.errors.push({line:0,text:"it needs at least one rule, for example: else: advance"});
+ return p}
+
+/* ---------- Fight: only + - * / and sqrt, so every browser gives the same result ---------- */
+const DT=1/60,BODY={light:{m:.72,r:10.5,a:1.2,turn:1.35},mid:{m:1,r:12,a:1,turn:1},heavy:{m:1.42,r:13.8,a:.84,turn:.72}};
+const K={stun:28,stunHit:70,centerPush:.3,pushCost:18,windedSlow:.55,close:40,recoil:15,commit:18,chargeTurn:1.2,chargeHit:1.5,backHit:1.35,restMass:.5,braceMass:2.6,braceTurn:1.3,walk:165,charge:430,dodge:640,drag:3,braceDrag:15,chargeCost:36,dodgeCost:17,braceCost:8,restGain:30,gain:7};
+const STARTS=[[45,0,-1,0],[32,0,0,1],[24,0,1,0]];
+function body(p,s,x,y,fx,fy){const b=BODY[p.weight];return{p,...b,x,y,vx:0,vy:0,fx,fy,breath:100,winded:false,act:{k:"rest",side:0},rule:-1,until:0,dx:0,dy:0,off:0,lastTouch:-99,touchBack:false,hist:[]}}
+function world(a,b,round){const s=STARTS[round];return{t:0,n:0,R:100,b:[body(a,0,-s[0],-s[1],-s[2],-s[3]),body(b,1,...s)],over:null,hit:0}}
+function turn(b,tx,ty,rate){const a=rate*b.turn*DT,dot=b.fx*tx+b.fy*ty,cr=b.fx*ty-b.fy*tx;
+ if(dot>0&&cr*cr<=a*a){b.fx=tx;b.fy=ty;return}
+ const s=cr>=0?a:-a,c=1-a*a/2,x=b.fx*c-b.fy*s,y=b.fx*s+b.fy*c,l=Math.sqrt(x*x+y*y);b.fx=x/l;b.fy=y/l}
+function sees(w,i){const me=w.b[i],o=w.b[1-i],dx=o.x-me.x,dy=o.y-me.y,d=Math.sqrt(dx*dx+dy*dy)||1e-6;
+ return{me,o,ux:dx/d,uy:dy/d,d,gap:d-me.r-o.r,edge:b=>w.R-Math.sqrt(b.x*b.x+b.y*b.y),w}}
+function holds(c,v){const who=c.who==="other"?v.o:v.me,m={light:0,mid:1,heavy:2};let r;
+ switch(c.k){
+  case"edge":r=v.edge(who)<26;break;
+  case"center":r=v.w.R-v.edge(who)<22;break;
+  case"back":r=c.who==="other"?-(v.o.fx*v.ux+v.o.fy*v.uy)<-.25:(v.me.fx*v.ux+v.me.fy*v.uy)<-.25;break;
+  case"tired":r=who.breath<35||who.winded;break;
+  case"fresh":r=who.breath>70&&!who.winded;break;
+  case"touch":r=v.gap<2;break;
+  case"start":r=v.w.t<2;break;
+  case"end":r=v.w.t>8;break;
+  case"heavier":r=c.who==="other"?m[v.o.p.weight]>m[v.me.p.weight]:m[v.me.p.weight]>m[v.o.p.weight];break;
+  case"lighter":r=c.who==="other"?m[v.o.p.weight]<m[v.me.p.weight]:m[v.me.p.weight]<m[v.o.p.weight];break;
+  case"close":r=v.gap<K.close;break;
+  case"far":r=v.gap>60;break;
+  case"act":{const seen=who.hist[0]||"rest";r=c.act==="circle"?seen==="circle"||seen==="flank":seen===c.act;break}}
+ return c.not?!r:r}
+function decide(w,i){const v=sees(w,i),b=v.me;let r=b.p.rules.findIndex(q=>q.conds.every(c=>holds(c,v)));
+ let act=r<0?{k:"rest",side:0}:b.p.rules[r].act;
+ if(b.winded&&(act.k==="charge"||act.k==="dodge"))act={k:"rest",side:0,forced:true};
+ return{r,act,v}}
+function step(w){if(w.over)return;w.n++;w.t=w.n*DT;w.R=w.t<8?100:Math.max(10,100-(w.t-8)*7);
+ if(w.n%6===1){const ds=[0,1].map(i=>w.n<w.b[i].until?null:decide(w,i));
+  ds.forEach((d,i)=>{if(!d)return;const b=w.b[i],v=d.v;b.rule=d.r;b.act=d.act;b.until=0;
+   if(d.act.k==="charge")b.until=w.n+K.commit;
+   if(d.act.k==="dodge"){b.until=w.n+30;b.breath-=K.dodgeCost;let s=d.act.side;
+    if(!s)s=(b.x*-v.uy+b.y*v.ux)>0?-1:1;b.dx=-v.uy*s;b.dy=v.ux*s;b.dodgeEnd=w.n+17}})}
+ const vs=[sees(w,0),sees(w,1)],F=vs.map((v,i)=>{const b=v.me,k=b.act.k;let ax=0,ay=0,drag=K.drag,gain=K.gain;
+  const inward=(x,y)=>{const e=v.edge(b),q=e<24?(24-e)/24*1.6:0,l0=Math.sqrt(b.x*b.x+b.y*b.y)||1;x-=b.x/l0*q;y-=b.y/l0*q;const l=Math.sqrt(x*x+y*y)||1;return[x/l,y/l]};
+  let look=6;
+  if(k==="stun"){look=0;gain=0;drag=2.2}
+  else if(k==="charge"){look=K.chargeTurn;ax=b.fx*K.charge;ay=b.fy*K.charge;gain=-K.chargeCost}
+  else if(k==="push"){ax=v.ux*K.walk;ay=v.uy*K.walk;gain=v.gap<3?-K.pushCost:2}
+  else if(k==="retreat"){ax=-v.ux*K.walk*.9;ay=-v.uy*K.walk*.9}
+  else if(k==="center"){const l=Math.sqrt(b.x*b.x+b.y*b.y);const t=v.gap<3,f=K.walk*(t?K.centerPush:1.15);if(t)gain=-K.pushCost;if(l>3){ax=-b.x/l*f;ay=-b.y/l*f}}
+  else if(k==="dodge"){if(w.n<b.dodgeEnd){ax=b.dx*K.dodge;ay=b.dy*K.dodge}gain=0}
+  else if(k==="circle"||k==="flank"){let s=b.act.side;
+   if(k==="flank"){const cr=v.o.fx*-v.uy-v.o.fy*-v.ux;s=cr>=0?-1:1}else if(!s)s=1;
+   const q=(v.gap-(k==="flank"?8:22))/20,p=q>1?1:q<-1?-1:q,[x,y]=inward(-v.uy*s+v.ux*p,v.ux*s+v.uy*p);const f=k==="flank"?1.25:1.05;ax=x*K.walk*f;ay=y*K.walk*f;gain=k==="flank"?2:5}
+  else if(k==="brace"){if(!b.winded)drag=K.braceDrag;look=K.braceTurn;gain=-K.braceCost}
+  else{look=1.6;gain=K.restGain;drag=5}
+  if(b.off>0){drag=1.8;b.off-=DT}
+  turn(b,v.ux,v.uy,look);
+  const slow=b.winded?K.windedSlow:1;return{ax:ax*b.a*slow,ay:ay*b.a*slow,drag,gain}});
+ w.b.forEach((b,i)=>{const f=F[i];b.vx=(b.vx+f.ax*DT)/(1+f.drag*DT);b.vy=(b.vy+f.ay*DT)/(1+f.drag*DT);b.x+=b.vx*DT;b.y+=b.vy*DT;
+  b.breath=Math.max(0,Math.min(100,b.breath+f.gain*DT));if(b.breath<=0)b.winded=true;if(b.breath>30)b.winded=false;
+  if(b.winded&&b.act.k==="charge")b.until=0;
+  b.hist.push(b.act.k);if(b.hist.length>9)b.hist.shift()});
+ const [a,b]=w.b,dx=b.x-a.x,dy=b.y-a.y,d=Math.sqrt(dx*dx+dy*dy)||1e-6,lim=a.r+b.r;w.hit=0;
+ if(d<lim){const nx=dx/d,ny=dy/d,backA=a.fx*nx+a.fy*ny<-.25,backB=-(b.fx*nx+b.fy*ny)<-.25;
+  const em=(q,bk)=>bk?q.m*.75:q.act.k==="brace"&&!q.winded?q.m*K.braceMass:q.act.k==="rest"?q.m*K.restMass:q.m,ma=em(a,backA),mb=em(b,backB),o=lim-d;
+  a.x-=nx*o*mb/(ma+mb);a.y-=ny*o*mb/(ma+mb);b.x+=nx*o*ma/(ma+mb);b.y+=ny*o*ma/(ma+mb);
+  const rv=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;
+  if(rv>0){const j=1.4*rv/(1/ma+1/mb);
+   const kb=(me,ot,bk)=>(ot.act.k==="charge"&&(me.act.k!=="brace"||bk||me.winded)&&me.act.k!=="charge"?K.chargeHit:1)*(bk?K.backHit:1),ka=j/ma*kb(a,b,backA),kc=j/mb*kb(b,a,backB);
+   if(rv>60){if(a.act.k==="charge"&&b.act.k==="brace"&&!b.winded&&!backB){a.breath-=K.recoil;a.off=.35}if(b.act.k==="charge"&&a.act.k==="brace"&&!a.winded&&!backA){b.breath-=K.recoil;b.off=.35}}
+   const st=(me,ot,bk)=>{if(K.stun&&rv>K.stunHit&&ot.act.k==="charge"&&me.act.k!=="charge"&&(me.act.k!=="brace"||bk||me.winded)){me.act={k:"stun",side:0};me.until=w.n+K.stun}};
+   const aChg=a.act.k==="charge",bChg=b.act.k==="charge";if(aChg)st(b,a,backB);if(bChg)st(a,b,backA);
+   a.vx-=ka*nx;a.vy-=ka*ny;b.vx+=kc*nx;b.vy+=kc*ny;w.hit=rv;
+   if(rv>25){if(backA&&!backB)a.off=.35;if(backB&&!backA)b.off=.35}}
+  a.lastTouch=b.lastTouch=w.t;a.touchBack=backA;b.touchBack=backB}
+ const out=w.b.map(q=>Math.sqrt(q.x*q.x+q.y*q.y)-w.R),o0=out[0]>0,o1=out[1]>0;
+ if(o0||o1||w.t>25){const diff=out[0]-out[1],win=diff>1e-6?1:diff<-1e-6?0:-1;w.over={win,t:w.t};
+  if(win>=0){const l=w.b[1-win];w.over.rule=l.rule;w.over.act=l.act.k;w.over.why=w.t-l.lastTouch<1?(l.touchBack?"back":"pushed"):w.t>8.2&&["brace","rest","circle"].includes(l.act.k)?"shrunk":"alone"}}
+}
+function bout(a,b){const s=[0,0];for(let r=0;r<3;r++){const w=world(a,b,r);while(!w.over)step(w);if(w.over.win>=0)s[w.over.win]++;if(s[0]===2||s[1]===2)break}return s}
+
+/* Hint: try one more rule, at every place, on the player's own sumo, and keep one that really wins */
+const HC=["they hold firm","they charge","I am tired","their back is turned","they are tired","they are far","they are near the edge","they dodge","they circle","they are heavier","they are behind me","they advance","we touch"],
+ HA=["go behind","dodge","rest","charge","hold firm","circle","go to center","retreat"];
+function findHint(src,foe,others){
+ const lines=src.split(/\r?\n/),me=compile(src);if(me.errors.length)return null;
+ const at=me.rules.map(q=>q.line),full=me.rules.length>=8,wins=[];
+ for(const c of HC)for(const a of HA)for(const line of at){const t=`if ${c}: ${a}`,l=[...lines];l.splice(line,full?1:0,t);
+  const q=compile(l.join("\n"));if(q.errors.length)continue;const s=bout(q,foe);if(s[0]>s[1])wins.push({c,t,line,full,q,m:s[0]-s[1]})}
+ for(const x of wins.sort((a,b)=>b.m-a.m).slice(0,30))x.m+=others.filter(o=>{const s=bout(x.q,o);return s[0]>s[1]}).length;
+ if(wins.length)return wins.sort((a,b)=>b.m-a.m)[0];
+ for(const w of ["heavy","medium","light"]){const q=compile(src);q.weight=w==="medium"?"mid":w;const s=bout(q,foe);if(s[0]>s[1])return{body:w}}
+ return null}
+
+const FOES=[
+`name "Billy Goat"
+body light
+else: charge`,
+`name "Slippery Eel"
+body light
+if the edge is close: go to center
+if they charge: dodge
+if their back is turned: charge
+else: go behind`,
+`name "Big Uncle"
+body heavy
+if they charge: hold firm
+if the edge is close: go to center
+if they are tired: charge
+if I am tired: retreat
+if they are close: charge
+else: advance`,
+`name "The Wall"
+body heavy
+if they charge: hold firm
+if the edge is close: go to center
+if they are close: charge
+else: advance`,
+`name "Grand Master"
+body medium
+if they charge: hold firm
+if they are behind me: go to center
+if the edge is close: charge
+else: rest`];
+const STARTER=`name "My sumo"
+body medium
+
+if the edge is close: go to center
+if they are close: charge
+else: advance`;
+</script>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id),cv=$("ring"),cx=cv.getContext("2d"),code=$("code"),bar=$("bar");
+let foes=FOES.map(t=>({text:t,p:compile(t)})),sel=0,mine,W=0,H=0,D=1;
+const store={get(k){try{return localStorage.getItem("petit-sumo-"+k)}catch{return null}},set(k,v){try{localStorage.setItem("petit-sumo-"+k,v)}catch{}}};
+const beaten=new Set((store.get("beaten")||"").split("|").filter(Boolean));
+function say(t,bad){$("msg").textContent=t;$("msg").className=bad?"bad":""}
+function mark(line,bad){if(line==null||line<0){bar.style.display="none";return}bar.style.display="block";bar.className=bad?"bad":"";bar.style.top=10+line*24-code.scrollTop+"px";bar.dataset.line=line}
+code.addEventListener("scroll",()=>{if(bar.style.display==="block")bar.style.top=10+bar.dataset.line*24-code.scrollTop+"px"});
+function check(){mine=compile(code.value);const e=mine.errors[0];
+ if(e){mark(e.line,true);say(`Line ${e.line+1}: ${e.text}`,true)}else{mark(null);const n=8-mine.rules.length;say(n?`${mine.name} is ready. ${n} rule${n>1?"s":""} left.`:`${mine.name} is ready. All eight rules are used.`)}
+ return!e}
+function drawFoes(){const box=$("foes");box.textContent="";foes.forEach((f,i)=>{const b=document.createElement("button");b.textContent=(beaten.has(f.text)?"✓ ":"")+f.p.name;b.setAttribute("aria-pressed",i===sel);b.onclick=()=>{sel=i;drawFoes();idle()};box.append(b);if(i===sel)box.scrollLeft=b.offsetLeft-box.clientWidth/2+b.offsetWidth/2})}
+
+/* ---------- Match ---------- */
+let hint=null,w,match=null,wait=0,puffs=[],sway=0,shake=0,falls=[0,0];
+function idle(){match=null;$("result").hidden=true;mark(null);$("fight").textContent="Fight";check();puffs=[];falls=[0,0];w=world(mine,foes[sel].p,0)}
+function startMatch(){if(match){skip();return}if(!check())return;sound();$("result").hidden=true;$("link").hidden=true;match={round:0,s:[0,0],log:[]};$("fight").textContent="Skip to result";newRound()}
+function newRound(){w=world(mine,foes[sel].p,match.round);puffs=[];falls=[0,0];wait=.9;clack()}
+function endRound(){const o=w.over;if(o.win>=0)match.s[o.win]++;match.log.push(o);match.round++;if(match.s[0]===2||match.s[1]===2||match.round===3)return false;return true}
+function skip(){if(match.done)return;for(;;){if(!w.over){while(!w.over)step(w)}if(!w.counted){w.counted=true;if(!endRound())break}else if(match.round===3||match.s.includes(2))break;w=world(mine,foes[sel].p,match.round)}finish()}
+const DOING={charge:"while charging",push:"while advancing",retreat:"while retreating",dodge:"while dodging",circle:"while circling",flank:"while going behind",brace:"while holding firm",stun:"while stunned",rest:"while catching its breath",center:"on its way to the center"};
+function finish(){match.done=true;const [a,b]=match.s,f=foes[sel],win=a>b,tie=a===b;$("fight").textContent="Fight";
+ $("rTitle").textContent=tie?`A draw, ${a} all.`:win?`${mine.name} wins ${a} to ${b}!`:`${f.p.name} wins ${b} to ${a}.`;
+ let t="";const lost=[...match.log].reverse().find(o=>o.win===1);
+ if(lost){const r=mine.rules[lost.rule],how=lost.why==="alone"?`walked out on its own ${DOING[lost.act]}`:lost.why==="back"?`was pushed from behind ${DOING[lost.act]}`:lost.why==="shrunk"?"was caught out by the shrinking ring":`was pushed out ${DOING[lost.act]}`;
+  t=`${mine.name} ${how}. `+(r?`It was following line ${r.line+1}, highlighted.`:"None of its rules applied. Add an “else” line.");if(r)mark(r.line)}
+ else if(win)t="It did not lose a single round.";
+ if(win){beaten.add(f.text);store.set("beaten",[...beaten].join("|"));drawFoes()}
+ $("rText").textContent=t;$("foeText").hidden=true;$("foeText").textContent=f.text;
+ $("rSee").hidden=!!f.challenge&&!win;$("rNext").hidden=!win||sel===foes.length-1;$("rHint").hidden=win||!!f.challenge;$("rHint").textContent="Give me a hint";hint=null;$("result").hidden=false;match=null}
+$("fight").onclick=startMatch;$("rAgain").onclick=startMatch;
+$("rNext").onclick=()=>{sel++;drawFoes();idle()};
+$("rHint").onclick=()=>{const t=$("rText");
+ if(!hint){hint=findHint(code.value,foes[sel].p,foes.filter((f,i)=>i!==sel).map(f=>f.p))||{none:true};
+  if(hint.body)t.textContent=`Your rules are good enough. Try another body: ${hint.body}.`;
+  else if(hint.none)t.textContent="No single line is enough here: this one needs another style. Let them come. Rest, slip behind when they charge, and charge only when the edge is close.";
+  else{t.textContent=`One line is enough. Think about what to do when ${hint.c.replace("I am","you are")}. Rules higher up win, so place matters.`;$("rHint").textContent="Show me the line";return}
+  $("rHint").hidden=true;return}
+ t.textContent=hint.full?`Replace line ${hint.line+1} with “${hint.t}”.`:`Add “${hint.t}” just above line ${hint.line+1}.`;mark(hint.line);$("rHint").hidden=true};
+$("rSee").onclick=()=>{$("foeText").hidden=!$("foeText").hidden};
+code.addEventListener("input",()=>{store.set("text",code.value);$("link").hidden=true;idle()});
+$("reset").onclick=()=>{if(code.value!==STARTER&&!confirm("Erase your sumo and go back to the first one?"))return;code.value=STARTER;store.set("text",STARTER);idle()};
+
+/* ---------- Drawing ---------- */
+function resize(){const b=cv.getBoundingClientRect();if(!b.width||!b.height)return;D=Math.min(devicePixelRatio||1,2);W=cv.width=Math.round(b.width*D);H=cv.height=Math.round(b.height*D)}
+new ResizeObserver(resize).observe(cv);
+const FLAT=.72;
+function ell(x,y,rx,ry){cx.beginPath();cx.ellipse(x,y,Math.max(0,rx),Math.max(0,ry),0,0,7)}
+function sumo(b,i,S,X,Y){
+ const col=i?"#2a5bbf":"#c9371f",skin=i?"#f0c9a0":"#f6d3b0",r=b.r*S,k=b.act.k,fall=falls[i];
+ const sp=Math.sqrt(b.vx*b.vx+b.vy*b.vy),x=X(b.x),y0=Y(b.y),step=Math.sin(sway*(5+sp*.12))*Math.min(1,sp/30);
+ cx.globalAlpha=.25*(1-fall);cx.fillStyle="#3a1d0a";ell(x,y0+r*.12,r*1.05,r*.5);cx.fill();cx.globalAlpha=1;
+ let sx=1,sy=1;if(k==="brace"){sx=1.12;sy=.88}if(k==="rest")sy=1+Math.sin(sway*7)*.04;if(k==="charge"){sx=1.04;sy=.95}
+ cx.save();cx.translate(x+b.vx*S*.02,y0-r*.62-Math.abs(step)*r*.12+fall*r*.5);cx.rotate(step*.07+(fall?fall*1.7*(b.x>0?1:-1):b.vx*.0012));cx.scale(sx,sy);
+ cx.lineWidth=Math.max(1.5,r*.07);cx.strokeStyle="#2b1a14";
+ cx.fillStyle=skin;for(const s of[-1,1]){ell(s*r*.42,r*.72+(s>0?step:-step)*r*.12,r*.3,r*.22);cx.fill();cx.stroke()}
+ const arm=k==="charge"||k==="push"?-.15:k==="brace"?.1:.3;for(const s of[-1,1]){ell(s*r*.95+b.fx*r*.18,r*arm,r*.24,r*.3);cx.fill();cx.stroke()}
+ ell(0,0,r,r*.92);cx.fill();cx.stroke();
+ cx.save();ell(0,0,r*.97,r*.89);cx.clip();cx.fillStyle=col;cx.beginPath();cx.moveTo(-r*1.1,r*.3);cx.quadraticCurveTo(0,r*.62,r*1.1,r*.3);cx.lineTo(r*1.1,r*.62);cx.quadraticCurveTo(0,r*.95,-r*1.1,r*.62);cx.fill();
+ cx.fillRect(b.fx*r*.55-r*.13,r*.42,r*.26,r*.6);cx.restore();
+ ell(b.fx*r*.12,-r*.88,r*.24,r*.17);cx.fillStyle="#201513";cx.fill();ell(b.fx*r*.12,-r*1.06,r*.12,r*.12);cx.fill();
+ if(b.fy>-.55){const ex=b.fx*r*.42,ey=-r*.22+b.fy*r*.14;cx.fillStyle="#201513";
+  const tired=b.winded||k==="rest"||k==="stun";for(const s of[-1,1]){const px=ex+s*r*.27*(1-Math.abs(b.fx)*.35);
+   if(tired||fall){cx.beginPath();cx.moveTo(px-r*.1,ey);cx.lineTo(px+r*.1,ey);cx.stroke()}else{ell(px,ey,r*.085,r*.12);cx.fill()}
+   if(k==="charge"||k==="push"||k==="brace"){cx.beginPath();cx.moveTo(px-s*r*.13,ey-r*.13);cx.lineTo(px+s*r*.13,ey-r*.27);cx.stroke()}
+   cx.fillStyle="rgba(222,92,70,.4)";ell(px+s*r*.12,ey+r*.24,r*.12,r*.08);cx.fill();cx.fillStyle="#201513"}
+  if(fall||b.winded||k==="charge"){ell(ex,ey+r*.3,r*.09,r*(b.winded||fall?.13:.07));cx.fill()}else{cx.beginPath();cx.arc(ex,ey+r*.2,r*.1,.3,2.8);cx.stroke()}}
+ cx.restore();
+ if(!fall){const bw=r*1.7,by=y0+r*.62;cx.fillStyle="rgba(43,26,20,.35)";cx.fillRect(x-bw/2,by,bw,4*D);cx.fillStyle=b.winded?"#8b8b8b":col;cx.fillRect(x-bw/2,by,bw*b.breath/100,4*D)}}
+const LABEL={charge:"charge!",push:"advance",retreat:"retreat",dodge:"dodge!",circle:"circle",flank:"go behind",brace:"hold firm",stun:"ouch!",rest:"rest",center:"center"};
+function draw(){
+ cx.setTransform(1,0,0,1,0,0);cx.fillStyle="#17505a";cx.fillRect(0,0,W,H);
+ const S=Math.min(W/232,H/(200*FLAT+46)),X=x=>W/2+x*S+shake*Math.sin(sway*90)*S,Y=y=>H*.53+y*S*FLAT;
+ cx.fillStyle="#103d46";ell(W/2,Y(0)+14*S,113*S,113*S*FLAT);cx.fill();
+ cx.fillStyle="#a8703c";ell(W/2,Y(0)+8*S,109*S,109*S*FLAT);cx.fill();
+ cx.fillStyle="#c98d52";ell(W/2,Y(0),109*S,109*S*FLAT);cx.fill();
+ cx.fillStyle="#e2b277";ell(X(0),Y(0),w.R*S,w.R*S*FLAT);cx.fill();
+ cx.strokeStyle="#f7e7bd";cx.lineWidth=4.5*S;ell(X(0),Y(0),(w.R+2)*S,(w.R+2)*S*FLAT);cx.stroke();
+ cx.strokeStyle="#b98a50";cx.lineWidth=S;cx.setLineDash([3*S,4*S]);ell(X(0),Y(0),(w.R+2)*S,(w.R+2)*S*FLAT);cx.stroke();cx.setLineDash([]);
+ cx.strokeStyle="#fff6de";cx.lineWidth=2.4*S;for(const s of[-14,14]){cx.beginPath();cx.moveTo(X(s),Y(-9));cx.lineTo(X(s),Y(9));cx.stroke()}
+ for(const p of puffs){cx.globalAlpha=.5*(1-p.a/p.l);cx.fillStyle="#fff3da";ell(X(p.x),Y(p.y),p.r*S*(1+p.a*3),p.r*S*(1+p.a*3)*.7);cx.fill()}cx.globalAlpha=1;
+ (w.b[0].y<w.b[1].y?[0,1]:[1,0]).forEach(i=>sumo(w.b[i],i,S,X,Y));
+ cx.textAlign="center";cx.textBaseline="middle";const f=n=>`800 ${n}px ui-rounded,"Trebuchet MS",sans-serif`;
+ w.b.forEach((b,i)=>{const y=Y(b.y)-b.r*S*2.15;cx.font=f(Math.max(12*D,6.4*S));const t=match&&wait<=0&&!w.over?LABEL[b.act.k]:b.p.name;const tw=cx.measureText(t).width+12*D,h=Math.max(20*D,10*S);
+  const xx=Math.max(tw/2+4,Math.min(W-tw/2-4,X(b.x)));cx.fillStyle=i?"#2a5bbf":"#c9371f";cx.beginPath();cx.roundRect(xx-tw/2,y-h/2,tw,h,h/3);cx.fill();cx.fillStyle="#fff";cx.fillText(t,xx,y+D)});
+ if(match){cx.font=f(20*D);cx.fillStyle="#fff";cx.fillText(`${match.s[0]} – ${match.s[1]}`,W/2,16*D)}}
+let last=0,acc=0;
+function frame(t){const dt=Math.max(0,Math.min(.1,(t-last)/1000||0));last=t;sway+=dt;shake=Math.max(0,shake-dt*9);
+ puffs=puffs.filter(p=>(p.a+=dt)<p.l);
+ if(match){if(wait>0){wait-=dt;if(wait<=0&&w.over){if(w.more)newRound();else finish()}}
+  else{acc+=dt;while(acc>=DT&&!w.over){acc-=DT;step(w);
+    if(w.hit>18){thud(w.hit);shake=Math.min(1.6,w.hit/70);const [a,b]=w.b;for(let i=0;i<Math.min(9,w.hit/9);i++)puffs.push({x:(a.x+b.x)/2+(Math.random()-.5)*16,y:(a.y+b.y)/2+(Math.random()-.5)*16,r:1.5+Math.random()*2,a:0,l:.5})}
+    for(const b of w.b)if((b.act.k==="charge"||b.act.k==="dodge")&&w.n%5===0)puffs.push({x:b.x-b.vx*.05,y:b.y+4,r:1.6,a:0,l:.45});
+    if(w.n%6===0)mark(w.b[0].rule<0?null:mine.rules[w.b[0].rule].line)}
+   if(w.over){acc=0;w.counted=true;w.more=endRound();wait=1.5;if(w.over.win>=0){thud(120);clack()}}}}
+ if(w.over)w.b.forEach((b,i)=>{if(w.over.win===1-i){falls[i]=Math.min(1,falls[i]+dt*3);if(falls[i]<1){b.x+=b.vx*dt;b.y+=b.vy*dt}}});
+ if(W)draw();requestAnimationFrame(frame)}
+
+/* ---------- Sound ---------- */
+let ac;function sound(){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;ac??=new A();if(ac.state==="suspended")ac.resume()}
+function tone(f0,f1,len,vol,type,at=0){if(!ac||ac.state!=="running")return;const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+len);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len)}
+let lastThud=0;function thud(v){if(sway-lastThud<.08)return;lastThud=sway;tone(170,45,.2,Math.min(.5,.1+v/300),"sine")}
+function clack(){tone(1150,900,.06,.16,"triangle");tone(1250,950,.07,.16,"triangle",.16)}
+
+/* ---------- Words, link, start ---------- */
+function chips(id,list){for(const t of list){const b=document.createElement("button");b.textContent=t;b.onclick=()=>{const s=code.selectionStart;code.setRangeText(t,s,code.selectionEnd,"end");code.focus();code.dispatchEvent(new Event("input"))};$(id).append(b)}}
+chips("conds",["if the edge is close: ","if they charge: ","if their back is turned: ","if they are close: ","if they are far: ","if they are near the edge: ","if they dodge: ","if they hold firm: ","if they are tired: ","if they are heavier: ","if I am tired: ","if I am at the center: ","if they are behind me: ","if we touch: ","if it is the start: ","if it is the end: ","else: "]);
+chips("acts",["charge","advance","retreat","go to center","dodge","dodge left","dodge right","circle","go behind","hold firm","rest"]);
+chips("bodies",["body light","body medium","body heavy"]);
+const enc=s=>{let b="";for(const x of new TextEncoder().encode(s))b+=String.fromCharCode(x);return btoa(b).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")};
+const dec=s=>new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0)));
+$("share").onclick=async()=>{if(!check())return;const url=location.href.split("#")[0]+"#d="+enc(code.value.trim()),l=$("link");l.value=url;l.hidden=false;
+ try{if(navigator.share&&matchMedia("(pointer:coarse)").matches)await navigator.share({title:"Petit Sumo",text:`${mine.name} challenges you!`,url});else{await navigator.clipboard.writeText(url);say(`Link copied. ${mine.name} is waiting for a challenger.`)}}
+ catch(e){if(e.name!=="AbortError"){say("Copy the link below to send it.");l.focus();l.select()}}};
+function load(){foes=FOES.map(t=>({text:t,p:compile(t)}));sel=0;let hello="";const m=/^#d=([\w-]{1,9000})$/.exec(location.hash);
+ if(m)try{const t=dec(m[1]).slice(0,1500),p=compile(t);if(!p.errors.length){foes.push({text:t,p,challenge:true});sel=foes.length-1;hello=`${p.name} challenges you! Write your sumo, then fight.`}}catch{}
+ code.value=store.get("text")||STARTER;drawFoes();idle();if(hello&&!mine.errors.length)say(hello)}
+addEventListener("hashchange",load);resize();load();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
