@@ -8,12 +8,15 @@ Write a sumo's character in eight rules at most, then watch it fight.
 
 ```
 name "My sumo"
+oyakata "Hana"
 body medium
 
 if the edge is close: go to center
 if they are close: charge
 else: advance
 ```
+
+The oyakata is the coach who trains a sumo: that is you. The line is optional, and the name travels with your challenge links.
 
 The first rule that applies decides, so put the important ones on top. After a defeat, the page highlights the rule your sumo was following when it left the ring.
 

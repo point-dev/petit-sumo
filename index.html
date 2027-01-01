@@ -36,7 +36,7 @@ button.main{background:var(--red);color:#fff}button.main:hover{background:#a82a1
 #foes button[aria-pressed=true]{background:var(--blue);color:#fff}
 :focus-visible{outline:3px solid #f0b429;outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-#edit{position:relative;flex:0 0 auto;height:290px;border:2px solid var(--ink);border-radius:10px;overflow:hidden;background:#fff}
+#edit{position:relative;flex:0 0 auto;height:314px;border:2px solid var(--ink);border-radius:10px;overflow:hidden;background:#fff}
 #edit.short{height:230px}
 #bar{position:absolute;left:0;right:0;height:24px;background:var(--mark);display:none}
 #bar.bad{background:#f7c0b5}
@@ -66,7 +66,7 @@ h2{font-size:15px;margin:4px 0 6px}
  <div><h2>If…</h2><div class="chips" id="conds"></div></div>
  <div><h2>…then</h2><div class="chips" id="acts"></div></div>
  <div><h2>Body</h2><div class="chips" id="bodies"></div></div>
- <p>Join two conditions with “and”, or use “not” for the opposite. Charging and dodging cost breath. A charge stuns a sumo that is not holding firm. Hit from behind, it can barely resist. The ring shrinks after 8 seconds.</p>
+ <p>Join two conditions with “and”, or use “not” for the opposite. Charging and dodging cost breath. A charge stuns a sumo that is not holding firm. Hit from behind, it can barely resist. The ring shrinks after 8 seconds. The oyakata is the coach of a sumo: sign yours, your name travels with the challenge link.</p>
 </section>
 <main id="stage">
  <div id="foes" role="group" aria-label="Opponents"></div>
@@ -94,7 +94,7 @@ for(const [k,v] of Object.entries({
  _:"le la les l un une est a au aux en de du d des que qu n ne bon vers autour sa son ses plus tres trop se on the to is of ta c ce t y are re ve ll in at has have by too very turned turn turns more than when its his our"
 })){if(k!=="_"){if(!Object.hasOwn(WORDS,k.toLowerCase()))WORDS[k.toLowerCase()]=k}for(const w of v.split(" "))WORDS[w]=k}
 const norm=w=>w.toLowerCase().replace(/œ/g,"oe").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-const SUGGEST="if not and else name body light medium heavy they edge center close far back behind tired fresh touch start end charge push retreat dodge circle hold rest advance left right".split(" ");
+const SUGGEST="oyakata coach if not and else name body light medium heavy they edge center close far back behind tired fresh touch start end charge push retreat dodge circle hold rest advance left right".split(" ");
 WORDS.medium="mid";WORDS.then="THEN";
 class Oops extends Error{}
 function distance(a,b){let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));p=c}return p[b.length]}
@@ -128,10 +128,11 @@ function actionOf(ks){
  const a=ACTS.find(has);if(a)return{k:a,side};
  throw new Oops("say what to do: charge, advance, retreat, dodge, circle, hold firm, rest, go to center or go behind.")}
 function compile(src){
- const p={name:"No name",weight:"mid",rules:[],errors:[]};
+ const p={name:"No name",coach:"",weight:"mid",rules:[],errors:[]};
  src.split(/\r?\n/).forEach((raw,line)=>{const s=raw.replace(/#.*/,"").trim();if(!s)return;
   try{
    if(/^(nom|name)\b/i.test(s)){const n=s.replace(/^\S+\s*:?/,"").replace(/["“”«»]/g,"").trim().slice(0,22);if(!n)throw new Oops("give it a name, for example: name \"Big Uncle\"");p.name=n;return}
+   if(/^(oyakata|coach)\b/i.test(s)){const n=s.replace(/^\S+\s*:?/,"").replace(/["“”«»]/g,"").trim().slice(0,22);if(!n)throw new Oops("who trained it? For example: oyakata \"Hana\"");p.coach=n.toLowerCase()==="your name"?"":n;return}
    if(/^(corps|body)\b/i.test(s)){const w=words(s).find(k=>["light","mid","heavy"].includes(k));if(!w)throw new Oops("pick a body: light, medium or heavy.");p.weight=w;return}
    let conds=[],rest=s;const head=words(s.split(/[\s:,']/)[0]||"")[0];
    if(head==="IF"){const m=/^(.*?)(?::|\balors\b|\bthen\b|,)(.*)$/i.exec(s);if(!m)throw new Oops("put “:” between the condition and what to do.");
@@ -266,6 +267,7 @@ if they are behind me: go to center
 if the edge is close: charge
 else: rest`];
 const STARTER=`name "My sumo"
+oyakata "your name"
 body medium
 
 if the edge is close: go to center
@@ -386,12 +388,12 @@ chips("bodies",["body light","body medium","body heavy"]);
 const enc=s=>{let b="";for(const x of new TextEncoder().encode(s))b+=String.fromCharCode(x);return btoa(b).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")};
 const dec=s=>new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0)));
 $("share").onclick=async()=>{if(!check())return;const url=location.href.split("#")[0]+"#d="+enc(code.value.trim()),l=$("link");l.value=url;l.hidden=false;
- try{if(navigator.share&&matchMedia("(pointer:coarse)").matches)await navigator.share({title:"Petit Sumo",text:`${mine.name} challenges you!`,url});else{await navigator.clipboard.writeText(url);say(`Link copied. ${mine.name} is waiting for a challenger.`)}}
+ try{if(navigator.share&&matchMedia("(pointer:coarse)").matches)await navigator.share({title:"Petit Sumo",text:`${mine.name}${mine.coach?`, trained by ${mine.coach},`:""} challenges you!`,url});else{await navigator.clipboard.writeText(url);say(`Link copied. ${mine.name} is waiting for a challenger.`)}}
  catch(e){if(e.name!=="AbortError"){say("Copy the link below to send it.");l.focus();l.select()}}};
 function greet(name){$("rTitle").textContent=`${name} challenges you!`;$("rText").textContent="Write your own sumo in the text box, then fight. Its rules stay hidden until you win.";
  for(const b of ["rHint","rSee","rNext","foeText"])$(b).hidden=true;$("rAgain").textContent="Fight";$("result").hidden=false}
 function load(){foes=FOES.map(t=>({text:t,p:compile(t)}));sel=0;let hello="";const m=/^#d=([\w-]{1,9000})$/.exec(location.hash);
- if(m)try{const t=dec(m[1]).slice(0,1500),p=compile(t);if(!p.errors.length){foes.push({text:t,p,challenge:true});sel=foes.length-1;hello=p.name}}catch{}
+ if(m)try{const t=dec(m[1]).slice(0,1500),p=compile(t);if(!p.errors.length){foes.push({text:t,p,challenge:true});sel=foes.length-1;hello=p.coach?`${p.name}, trained by ${p.coach},`:p.name}}catch{}
  code.value=store.get("text")||STARTER;drawFoes();idle();if(hello)greet(hello)}
 addEventListener("hashchange",load);resize();load();requestAnimationFrame(frame);
 </script>
